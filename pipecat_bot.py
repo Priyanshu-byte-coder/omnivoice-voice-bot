@@ -42,11 +42,15 @@ logger.add(sys.stderr, level="DEBUG")
 
 
 async def main():
-    groq_key      = os.environ.get("GROQ_API_KEY")
-    omnivoice_url = os.environ.get("OMNIVOICE_URL", "http://localhost:8000")
+    groq_key       = os.environ.get("GROQ_API_KEY")
+    omnivoice_url  = os.environ.get("OMNIVOICE_URL", "http://localhost:8000")
+    ref_audio_path = os.environ.get("REF_AUDIO_PATH")
+    ref_audio_text = os.environ.get("REF_AUDIO_TEXT")
 
     if not groq_key:
         raise ValueError("Set GROQ_API_KEY in .env — free at console.groq.com")
+    if not ref_audio_path:
+        logger.warning("REF_AUDIO_PATH not set — voice will be random each response. Set it in .env")
 
     # ── WebSocket Transport ──────────────────────────────────────────────────
     transport = WebsocketServerTransport(
@@ -54,7 +58,9 @@ async def main():
             host="0.0.0.0",
             port=8765,
             audio_out_enabled=True,
+            audio_out_sample_rate=16000,
             audio_in_enabled=True,
+            audio_in_sample_rate=16000,
             audio_in_passthrough=True,
             add_wav_header=False,
             serializer=RawAudioSerializer(sample_rate=16000, num_channels=1),
@@ -88,7 +94,11 @@ async def main():
     assistant_aggregator = LLMAssistantAggregator(context)
 
     # ── TTS: OmniVoice ───────────────────────────────────────────────────────
-    tts = OmniVoiceTTSService(base_url=omnivoice_url)
+    tts = OmniVoiceTTSService(
+        base_url=omnivoice_url,
+        ref_audio_path=ref_audio_path,
+        ref_text=ref_audio_text,
+    )
 
     # ── Pipeline ─────────────────────────────────────────────────────────────
     vad = VADProcessor(vad_analyzer=SileroVADAnalyzer())

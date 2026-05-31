@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:claude.ai)",
+      "WebFetch(domain:lightning.ai)",
+      "WebSearch",
+      "WebFetch(domain:www.byteplus.com)",
+      "WebFetch(domain:www.kdnuggets.com)",
+      "Bash(nvidia-smi)",
+      "Bash(pip --version)",
+      "Bash(python -c \"import torch; print\\(torch.__version__\\); print\\('CUDA:', torch.cuda.is_available\\(\\)\\)\")",
+      "Bash(python -c \"import venv\")",
+      "Bash(python -m venv venv)",
+      "Bash(./venv/Scripts/pip install:*)",
+      "Bash(ssh:*)",
+      "Bash(timeout 8 bash -c 'echo > /dev/tcp/ssh.lightning.ai/__TRACKED_VAR__')",
+      "Bash(timeout 5 bash -c \"echo > /dev/tcp/github.com/22\")",
+      "Bash(timeout 5 bash -c \"echo > /dev/tcp/google.com/443\")",
+      "Bash(nvcc --version)",
+      "Bash(python:*)",
+      "Bash(taskkill /F /IM python.exe)",
+      "Bash(gh auth:*)",
+      "Bash(gh repo:*)"
+    ]
+  }
+}

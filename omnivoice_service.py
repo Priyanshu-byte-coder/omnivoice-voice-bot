@@ -30,7 +30,7 @@ class OmniVoiceTTSService(TTSService):
         ref_text: str | None = None,
         **kwargs,
     ):
-        super().__init__(**kwargs)
+        super().__init__(sample_rate=16000, **kwargs)
         self._base_url = base_url.rstrip("/")
         self._ref_audio_path = ref_audio_path
         self._ref_text = ref_text

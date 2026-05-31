@@ -78,13 +78,17 @@ pip install -r requirements-pipecat.txt
 
 ```bash
 cp .env.example .env
-# Edit .env and fill in your GROQ_API_KEY
+# Edit .env — fill in GROQ_API_KEY and REF_AUDIO_PATH
 ```
 
 `.env` contents:
 ```
 GROQ_API_KEY=your_key_here
 OMNIVOICE_URL=http://localhost:8000
+
+# Required for consistent voice — see "Voice Cloning" section below
+REF_AUDIO_PATH=/absolute/path/to/ref_audio.wav
+REF_AUDIO_TEXT=Transcript of the reference audio.
 ```
 
 ### 5. Run
@@ -157,9 +161,22 @@ After benchmarking, update `MAX_CONCURRENT_GPU_OPS` in `server.py` and restart.
 
 ## Voice Cloning
 
-OmniVoice supports zero-shot voice cloning with a reference audio file.
+OmniVoice is zero-shot — **without a reference audio it samples a random voice on every generation**, causing the voice to change mid-conversation. Always set `REF_AUDIO_PATH`.
 
-**Via HTTP:**
+**Step 1 — generate a reference audio:**
+```bash
+python test_client.py \
+  --text "Hello, my name is Aria. I am your voice assistant, always here to help." \
+  --out ref_audio.wav
+```
+
+**Step 2 — set in `.env`:**
+```
+REF_AUDIO_PATH=/absolute/path/to/ref_audio.wav
+REF_AUDIO_TEXT=Hello, my name is Aria. I am your voice assistant, always here to help.
+```
+
+**Via HTTP (one-off):**
 ```bash
 curl -X POST http://localhost:8000/tts \
   -F "text=Hello, this is a cloned voice." \
@@ -168,13 +185,7 @@ curl -X POST http://localhost:8000/tts \
   --output cloned.wav
 ```
 
-**Via Pipecat bot** — set in `.env`:
-```
-REF_AUDIO_PATH=/path/to/voice.wav
-REF_AUDIO_TEXT=Transcript of the reference audio.
-```
-
-Reference audio: 3–10 seconds of clean speech, WAV format.
+Reference audio requirements: 3–10 seconds, clean speech, WAV format, no background noise.
 
 ---
 
@@ -215,6 +226,10 @@ For the Pipecat bot on Lightning.ai, set `OMNIVOICE_URL` to the public URL of yo
 |---------|---------|-------------|
 | `GROQ_API_KEY` | — | Required. Get free at console.groq.com |
 | `OMNIVOICE_URL` | `http://localhost:8000` | OmniVoice server URL |
+| `REF_AUDIO_PATH` | — | Strongly recommended. WAV file to lock voice. Without it, voice is random each response |
+| `REF_AUDIO_TEXT` | — | Transcript of `REF_AUDIO_PATH` — improves voice cloning accuracy |
+
+Audio pipeline runs at **16kHz** throughout (transport in/out, TTS output, browser playback). OmniVoice native 24kHz is resampled to 16kHz in `omnivoice_service.py`.
 
 ---
 
