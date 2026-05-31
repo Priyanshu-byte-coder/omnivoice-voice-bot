@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>OmniVoice Chat</title>
+<style>
+  body { font-family: monospace; background: #111; color: #eee; display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; margin:0; gap:12px; }
+  button { padding:14px 36px; font-size:16px; border-radius:8px; border:none; cursor:pointer; }
+  #startBtn { background:#22c55e; color:#000; }
+  #stopBtn  { background:#ef4444; color:#fff; }
+  #status   { font-size:13px; color:#aaa; }
+  #level    { width:300px; height:12px; background:#222; border-radius:6px; overflow:hidden; }
+  #levelBar { height:100%; background:#22c55e; width:0%; transition:width 0.05s; }
+  #log      { font-size:11px; color:#555; max-width:500px; text-align:center; }
+  button:disabled { opacity:0.4; cursor:not-allowed; }
+</style>
+</head>
+<body>
+<h2>OmniVoice Bot</h2>
+<div><button id="startBtn" onclick="startCall()">Start Talking</button>
+     <button id="stopBtn" onclick="stopCall()" disabled>Stop</button></div>
+<div id="status">Disconnected</div>
+<div id="level"><div id="levelBar"></div></div>
+<div id="log">—</div>
+
+<script>
+const WS_URL      = 'ws://localhost:8765';
+const TARGET_SR   = 16000;
+const CHUNK_SAMPS = 512;   // Silero VAD expects 512-sample chunks at 16kHz
+
+let ws, audioCtx, micStream, workletNode, sourceNode;
+let nextPlayTime = 0;
+
+function log(msg) { document.getElementById('log').textContent = msg; console.log(msg); }
+function setStatus(s) { document.getElementById('status').textContent = s; }
+function setLevel(v) { document.getElementById('levelBar').style.width = Math.min(100, v * 500) + '%'; }
+
+async function startCall() {
+  nextPlayTime = 0;   // reset playback cursor for new session
+  document.getElementById('startBtn').disabled = true;
+
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 }
+  });
+
+  // Use native browser sample rate — resample to 16kHz via offline context
+  const nativeSR = new AudioContext().sampleRate;
+  audioCtx = new AudioContext({ sampleRate: TARGET_SR });
+
+  log(`Native SR: ${nativeSR} → resampling to ${TARGET_SR}Hz`);
+
+  ws = new WebSocket(WS_URL);
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = () => {
+    setStatus('Connected — speak now');
+    document.getElementById('stopBtn').disabled = false;
+    startMic();
+  };
+  ws.onclose = () => {
+    setStatus('Disconnected');
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('stopBtn').disabled = true;
+    log('Disconnected');
+  };
+  ws.onerror = () => log('WebSocket error — is pipecat_bot.py running on port 8765?');
+
+  // Receive and play bot audio
+  ws.onmessage = (event) => {
+    if (event.data instanceof ArrayBuffer && event.data.byteLength > 0) {
+      playPCM(event.data);
+    }
+  };
+}
+
+function startMic() {
+  sourceNode = audioCtx.createMediaStreamSource(micStream);
+  // ScriptProcessor with CHUNK_SAMPS to match Silero's expected frame size
+  const processor = audioCtx.createScriptProcessor(CHUNK_SAMPS, 1, 1);
+
+  processor.onaudioprocess = (e) => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const f32 = e.inputBuffer.getChannelData(0);
+
+    // Level meter
+    let rms = 0;
+    for (let i = 0; i < f32.length; i++) rms += f32[i] * f32[i];
+    setLevel(Math.sqrt(rms / f32.length));
+
+    // Convert float32 → int16 and send
+    ws.send(float32ToInt16(f32).buffer);
+  };
+
+  sourceNode.connect(processor);
+  processor.connect(audioCtx.destination);
+  log(`Mic active @ ${audioCtx.sampleRate}Hz, ${CHUNK_SAMPS}-sample chunks`);
+}
+
+function playPCM(buffer) {
+  if (!audioCtx) return;
+  const i16 = new Int16Array(buffer);
+  const f32 = new Float32Array(i16.length);
+  for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / 32768;
+
+  const buf = audioCtx.createBuffer(1, f32.length, TARGET_SR);
+  buf.copyToChannel(f32, 0);
+
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(audioCtx.destination);
+
+  const now = audioCtx.currentTime;
+  if (nextPlayTime < now) nextPlayTime = now + 0.05;
+  src.start(nextPlayTime);
+  nextPlayTime += buf.duration;
+}
+
+function stopCall() {
+  if (micStream) micStream.getTracks().forEach(t => t.stop());
+  if (ws) ws.close();
+  if (audioCtx) audioCtx.close();
+  document.getElementById('startBtn').disabled = false;
+  document.getElementById('stopBtn').disabled = true;
+  setLevel(0);
+  log('Stopped');
+}
+
+function float32ToInt16(f32) {
+  const i16 = new Int16Array(f32.length);
+  for (let i = 0; i < f32.length; i++)
+    i16[i] = Math.max(-32768, Math.min(32767, f32[i] * 32768));
+  return i16;
+}
+</script>
+</body>
+</html>

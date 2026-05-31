@@ -1,0 +1,10 @@
+# Pipecat voice bot (free stack)
+# Run after requirements.txt is installed
+
+pipecat-ai[silero,whisper]>=1.3.0
+websockets
+soxr
+aiohttp
+loguru
+groq
+python-dotenv

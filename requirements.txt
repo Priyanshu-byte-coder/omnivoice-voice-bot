@@ -1,0 +1,13 @@
+# OmniVoice TTS Server
+# PyTorch must be installed first — see README for the correct CUDA wheel command
+
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.12
+soundfile>=0.12.1
+numpy>=1.26.0
+aiohttp>=3.10.0
+omnivoice
+
+# Linux / Lightning.ai only (faster event loop)
+# uvloop>=0.21.0

@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env.local
+
+# Environment variables — NEVER commit real keys
+.env
+
+# Model weights cache (large files)
+.cache/
+huggingface/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Audio artifacts
+output.wav
+ws_output*.wav
+*.wav
+*.mp3
+!# keep test fixtures if any: test_fixtures/*.wav
+
+# Benchmark output
+benchmark_results.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
